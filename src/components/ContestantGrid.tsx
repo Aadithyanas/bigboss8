@@ -30,6 +30,7 @@ interface ContestantGridProps {
   isAdmin: boolean;
   loading: boolean;
   submittingContestantId: string | null;
+  pendingVoteContestantId?: string | null;
   userVote: VoteRecord | null;
   votingEnabled: boolean;
   isAuthenticated: boolean;
@@ -43,6 +44,7 @@ export function ContestantGrid({
   isAdmin,
   loading,
   submittingContestantId,
+  pendingVoteContestantId = null,
   userVote,
   votingEnabled,
   isAuthenticated,
@@ -51,8 +53,10 @@ export function ContestantGrid({
   const [burstKeys, setBurstKeys] = useState<Record<string, number>>({});
   const [jumpBurstKey, setJumpBurstKey] = useState(0);
 
-  const votedContestant = contestants.find(
-    (c) => c.id === userVote?.contestant_id
+  const effectiveVotedId = pendingVoteContestantId ?? userVote?.contestant_id ?? null;
+  const votedContestant = contestants.find((c) => c.id === effectiveVotedId);
+  const isSyncingVote = Boolean(
+    pendingVoteContestantId && pendingVoteContestantId !== userVote?.contestant_id
   );
   const isSubmittingAny = Boolean(submittingContestantId);
   const canShowCounts = resultsPublic || isAdmin;
@@ -116,7 +120,7 @@ export function ContestantGrid({
         </div>
       )}
 
-      {isAuthenticated && userVote && (
+      {isAuthenticated && (userVote || pendingVoteContestantId) && (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -130,6 +134,12 @@ export function ContestantGrid({
                 <span className="text-[#F3E5AB]">
                   {votedContestant ? votedContestant.name : "Selected Finalist"}
                 </span>
+                {isSyncingVote && (
+                  <span className="ml-2 inline-flex items-center gap-1 font-mono text-[10px] font-medium text-amber-300/90">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    Saving...
+                  </span>
+                )}
               </p>
               <p className="text-[11px] text-zinc-400 sm:text-xs">
                 {votingEnabled
@@ -192,7 +202,7 @@ export function ContestantGrid({
           {/* MOBILE COMPACT 3-COLUMN CIRCULAR AVATAR GRID (matches reference mobile UI) */}
           <div className="flex flex-wrap justify-center gap-x-5 gap-y-6 md:hidden">
             {contestants.map((contestant, index) => {
-              const isVotedFor = userVote?.contestant_id === contestant.id;
+              const isVotedFor = effectiveVotedId === contestant.id;
               const isThisSubmitting = submittingContestantId === contestant.id;
               const isDisabled = !votingEnabled || isVotedFor || isSubmittingAny;
               const stats = statsById[contestant.id];
@@ -298,7 +308,7 @@ export function ContestantGrid({
           {/* DESKTOP & TABLET FULL-BLEED BLACK CARDS */}
           <div className="relative hidden gap-6 md:grid md:grid-cols-3 lg:grid-cols-5">
             {contestants.map((contestant, index) => {
-              const isVotedFor = userVote?.contestant_id === contestant.id;
+              const isVotedFor = effectiveVotedId === contestant.id;
               const isThisSubmitting = submittingContestantId === contestant.id;
               const isDisabled = !votingEnabled || isVotedFor || isSubmittingAny;
               const stats = statsById[contestant.id];

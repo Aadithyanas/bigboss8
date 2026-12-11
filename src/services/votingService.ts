@@ -45,12 +45,28 @@ export async function fetchAppSettings(): Promise<AppSettings> {
   return data as AppSettings;
 }
 
+let edgeFunctionUnavailable = false;
+let inFlightVotePromise: Promise<CastVoteResponse> | null = null;
+let inFlightResultsPromise: Promise<VotingResultsPayload> | null = null;
+
 export async function fetchVotingResults(): Promise<VotingResultsPayload> {
-  const { data, error } = await supabase.rpc("get_voting_results");
-  if (error) {
-    throw new Error(error.message);
+  if (inFlightResultsPromise) {
+    return inFlightResultsPromise;
   }
-  return data as VotingResultsPayload;
+
+  inFlightResultsPromise = (async () => {
+    const { data, error } = await supabase.rpc("get_voting_results");
+    if (error) {
+      throw new Error(error.message);
+    }
+    return data as VotingResultsPayload;
+  })();
+
+  try {
+    return await inFlightResultsPromise;
+  } finally {
+    inFlightResultsPromise = null;
+  }
 }
 
 export async function fetchUserProfile(userId: string): Promise<Profile | null> {
@@ -83,58 +99,75 @@ export async function submitVote(
   contestantId: string,
   captchaToken?: string
 ): Promise<CastVoteResponse> {
-  // Attempt Edge Function first (adds IP burst protection + optional Turnstile check),
-  // falling back to direct PostgreSQL RPC only if the Edge Function is not deployed.
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
-  if (!session) {
-    return {
-      success: false,
-      code: "AUTH_REQUIRED",
-      message: "Please log in to vote.",
-    };
+  if (inFlightVotePromise) {
+    return inFlightVotePromise;
   }
 
-  try {
-    const fnRes = await supabase.functions.invoke<CastVoteResponse>("cast-vote", {
-      body: { contestant_id: contestantId, captcha_token: captchaToken },
-    });
+  inFlightVotePromise = (async (): Promise<CastVoteResponse> => {
+    // Attempt Edge Function first (adds IP burst protection + optional Turnstile check),
+    // falling back to direct PostgreSQL RPC if the Edge Function is not deployed.
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
 
-    if (fnRes.data && typeof fnRes.data.success === "boolean") {
-      return fnRes.data;
+    if (!session) {
+      return {
+        success: false,
+        code: "AUTH_REQUIRED",
+        message: "Please log in to vote.",
+      };
     }
 
-    if (fnRes.error) {
-      const status = (fnRes.error as { context?: { status?: number } }).context
-        ?.status;
-      if (status && status !== 404) {
-        const body = (await (
-          fnRes.error as { context?: Response }
-        ).context?.json().catch(() => null)) as CastVoteResponse | null;
-        if (body && typeof body.message === "string") {
-          return body;
+    if (!edgeFunctionUnavailable) {
+      try {
+        const fnRes = await supabase.functions.invoke<CastVoteResponse>("cast-vote", {
+          body: { contestant_id: contestantId, captcha_token: captchaToken },
+        });
+
+        if (fnRes.data && typeof fnRes.data.success === "boolean") {
+          return fnRes.data;
         }
+
+        if (fnRes.error) {
+          const status = (fnRes.error as { context?: { status?: number } }).context
+            ?.status;
+          if (status === 404) {
+            edgeFunctionUnavailable = true;
+          } else if (status) {
+            const body = (await (
+              fnRes.error as { context?: Response }
+            ).context?.json().catch(() => null)) as CastVoteResponse | null;
+            if (body && typeof body.message === "string") {
+              return body;
+            }
+          }
+        }
+      } catch {
+        // Fall through to Postgres RPC when Edge Function endpoint is unreachable/undeployed
+        edgeFunctionUnavailable = true;
       }
     }
-  } catch {
-    // Fall through to Postgres RPC when Edge Function endpoint is unreachable/undeployed
+
+    const { data, error } = await supabase.rpc("cast_vote", {
+      p_contestant_id: contestantId,
+    });
+
+    if (error) {
+      return {
+        success: false,
+        code: "VOTE_ERROR",
+        message: error.message || "Unable to submit vote right now.",
+      };
+    }
+
+    return data as CastVoteResponse;
+  })();
+
+  try {
+    return await inFlightVotePromise;
+  } finally {
+    inFlightVotePromise = null;
   }
-
-  const { data, error } = await supabase.rpc("cast_vote", {
-    p_contestant_id: contestantId,
-  });
-
-  if (error) {
-    return {
-      success: false,
-      code: "VOTE_ERROR",
-      message: error.message || "Unable to submit vote right now.",
-    };
-  }
-
-  return data as CastVoteResponse;
 }
 
 export async function fetchAdminDashboardData(): Promise<AdminDashboardData> {

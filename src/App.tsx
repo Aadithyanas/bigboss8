@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import type { Session } from "@supabase/supabase-js";
 import { AlertCircle, CheckCircle2, X } from "lucide-react";
@@ -32,6 +32,9 @@ import type {
 } from "./types/database";
 
 const RESULTS_POLL_INTERVAL_MS = 20_000;
+const VOTE_DEBOUNCE_MS = 450;
+const VOTE_THROTTLE_COOLDOWN_MS = 2_000;
+const MANUAL_REFRESH_THROTTLE_MS = 3_000;
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -57,8 +60,26 @@ export default function App() {
   const [submittingContestantId, setSubmittingContestantId] = useState<
     string | null
   >(null);
+  const [pendingVoteContestantId, setPendingVoteContestantId] = useState<
+    string | null
+  >(null);
   const [pendingContestantIdForLogin, setPendingContestantIdForLogin] =
     useState<string | null>(null);
+
+  const voteDebounceTimerRef = useRef<number | null>(null);
+  const queuedVoteRef = useRef<{
+    contestant: Contestant;
+    session: Session;
+  } | null>(null);
+  const voteInFlightRef = useRef(false);
+  const lastVoteTimestampRef = useRef(0);
+  const userVoteRef = useRef<VoteRecord | null>(null);
+  const publicLoadInFlightRef = useRef(false);
+  const lastManualRefreshRef = useRef(0);
+
+  useEffect(() => {
+    userVoteRef.current = userVote;
+  }, [userVote]);
 
   const [loginOpen, setLoginOpen] = useState(false);
   const [loginReason, setLoginReason] = useState<string | null>(null);
@@ -81,6 +102,17 @@ export default function App() {
     []
   );
 
+  const loadResultsOnly = useCallback(async () => {
+    if (!isSupabaseConfigured) return;
+    try {
+      const votingResults = await fetchVotingResults();
+      setResultsData(votingResults);
+      setLastUpdated(new Date());
+    } catch {
+      // Non-fatal: background polling will catch up cleanly
+    }
+  }, []);
+
   const loadPublicData = useCallback(
     async (isManualRefresh = false) => {
       if (!isSupabaseConfigured) {
@@ -88,6 +120,19 @@ export default function App() {
         setResultsLoading(false);
         return;
       }
+
+      if (isManualRefresh) {
+        const now = Date.now();
+        if (now - lastManualRefreshRef.current < MANUAL_REFRESH_THROTTLE_MS) {
+          return;
+        }
+        lastManualRefreshRef.current = now;
+      }
+
+      if (publicLoadInFlightRef.current) {
+        return;
+      }
+      publicLoadInFlightRef.current = true;
 
       if (isManualRefresh) {
         setResultsRefreshing(true);
@@ -112,6 +157,7 @@ export default function App() {
             : "Unable to load live poll data. Please check your connection."
         );
       } finally {
+        publicLoadInFlightRef.current = false;
         setContestantsLoading(false);
         setResultsLoading(false);
         setResultsRefreshing(false);
@@ -143,42 +189,129 @@ export default function App() {
     }
   }, []);
 
-  const castVoteDirect = useCallback(
-    async (contestant: Contestant, activeSession: Session) => {
-      if (submittingContestantId) return;
-      setSubmittingContestantId(contestant.id);
+  const clearPendingVoteTimer = useCallback(() => {
+    if (voteDebounceTimerRef.current !== null) {
+      window.clearTimeout(voteDebounceTimerRef.current);
+      voteDebounceTimerRef.current = null;
+    }
+  }, []);
 
-      try {
-        const response = await submitVote(contestant.id);
-        if (!response.success) {
-          showToast("error", response.message);
-          if (response.code === "VOTING_CLOSED") {
-            await loadPublicData(false);
-          }
-          return;
-        }
+  const flushQueuedVote = useCallback(async () => {
+    const queued = queuedVoteRef.current;
+    if (!queued) {
+      setPendingVoteContestantId(null);
+      return;
+    }
 
-        if (response.vote) {
-          setUserVote({
-            id: response.vote.id,
-            user_id: activeSession.user.id,
-            contestant_id: response.vote.contestant_id,
-            created_at: response.vote.created_at,
-          });
-        }
-        showToast(
-          "success",
-          `${response.message} (${contestant.name})`
+    if (voteInFlightRef.current) {
+      return;
+    }
+
+    const waitMs =
+      lastVoteTimestampRef.current + VOTE_THROTTLE_COOLDOWN_MS - Date.now();
+    if (waitMs > 0) {
+      clearPendingVoteTimer();
+      voteDebounceTimerRef.current = window.setTimeout(() => {
+        voteDebounceTimerRef.current = null;
+        void flushQueuedVote();
+      }, waitMs);
+      return;
+    }
+
+    // Consume only the latest target contestant; skip DB call if already saved
+    queuedVoteRef.current = null;
+    if (userVoteRef.current?.contestant_id === queued.contestant.id) {
+      setPendingVoteContestantId(null);
+      return;
+    }
+
+    voteInFlightRef.current = true;
+    setSubmittingContestantId(queued.contestant.id);
+
+    try {
+      const response = await submitVote(queued.contestant.id);
+      lastVoteTimestampRef.current = Date.now();
+
+      if (!response.success) {
+        setPendingVoteContestantId((curr) =>
+          curr === queued.contestant.id ? null : curr
         );
-        await loadPublicData(false);
-      } catch {
-        showToast("error", "Unable to submit vote right now.");
-      } finally {
-        setSubmittingContestantId(null);
+        showToast("error", response.message);
+        if (response.code === "VOTING_CLOSED") {
+          await loadPublicData(false);
+        }
+        return;
       }
+
+      if (response.vote) {
+        setUserVote({
+          id: response.vote.id,
+          user_id: queued.session.user.id,
+          contestant_id: response.vote.contestant_id,
+          created_at: response.vote.created_at,
+        });
+      }
+      setPendingVoteContestantId((curr) =>
+        curr === queued.contestant.id ? null : curr
+      );
+      showToast("success", `${response.message} (${queued.contestant.name})`);
+      await loadResultsOnly();
+    } catch {
+      lastVoteTimestampRef.current = Date.now();
+      setPendingVoteContestantId((curr) =>
+        curr === queued.contestant.id ? null : curr
+      );
+      showToast("error", "Unable to submit vote right now.");
+    } finally {
+      voteInFlightRef.current = false;
+      setSubmittingContestantId(null);
+
+      // If the user clicked a newer contestant while the previous request was running,
+      // wait out the throttle cooldown and flush only the latest queued choice.
+      if (queuedVoteRef.current) {
+        const nextDelay = Math.max(
+          VOTE_DEBOUNCE_MS,
+          lastVoteTimestampRef.current + VOTE_THROTTLE_COOLDOWN_MS - Date.now()
+        );
+        clearPendingVoteTimer();
+        voteDebounceTimerRef.current = window.setTimeout(() => {
+          voteDebounceTimerRef.current = null;
+          void flushQueuedVote();
+        }, nextDelay);
+      }
+    }
+  }, [clearPendingVoteTimer, loadPublicData, loadResultsOnly, showToast]);
+
+  const scheduleVoteSubmit = useCallback(
+    (contestant: Contestant, activeSession: Session, immediate = false) => {
+      queuedVoteRef.current = { contestant, session: activeSession };
+      setPendingVoteContestantId(contestant.id);
+      clearPendingVoteTimer();
+
+      const cooldownRemaining =
+        lastVoteTimestampRef.current + VOTE_THROTTLE_COOLDOWN_MS - Date.now();
+      const delay = immediate
+        ? Math.max(0, cooldownRemaining)
+        : Math.max(VOTE_DEBOUNCE_MS, cooldownRemaining);
+
+      if (delay === 0 && !voteInFlightRef.current) {
+        void flushQueuedVote();
+        return;
+      }
+
+      voteDebounceTimerRef.current = window.setTimeout(() => {
+        voteDebounceTimerRef.current = null;
+        void flushQueuedVote();
+      }, delay);
     },
-    [submittingContestantId, showToast, loadPublicData]
+    [clearPendingVoteTimer, flushQueuedVote]
   );
+
+  useEffect(() => {
+    return () => {
+      clearPendingVoteTimer();
+    };
+  }, [clearPendingVoteTimer]);
 
   // Hydrate OAuth redirect (PKCE ?code= or legacy #access_token= + refresh_token) & session listener
   useEffect(() => {
@@ -287,7 +420,7 @@ export default function App() {
     } else if (userVote?.contestant_id === target.id) {
       showToast("success", `Your vote is already set to ${target.name}.`);
     } else {
-      castVoteDirect(target, session);
+      scheduleVoteSubmit(target, session, true);
     }
   }, [
     session,
@@ -296,7 +429,7 @@ export default function App() {
     contestants,
     userVote,
     settings.voting_enabled,
-    castVoteDirect,
+    scheduleVoteSubmit,
     showToast,
   ]);
 
@@ -324,14 +457,28 @@ export default function App() {
       return;
     }
 
-    if (userVote?.contestant_id === contestant.id) {
+    const activeSelectedId =
+      pendingVoteContestantId ?? userVote?.contestant_id ?? null;
+
+    if (activeSelectedId === contestant.id) {
       return;
     }
 
-    castVoteDirect(contestant, session);
+    // If user switched back to their already-saved DB choice before debounce fired, cancel the pending write
+    if (userVote?.contestant_id === contestant.id) {
+      clearPendingVoteTimer();
+      queuedVoteRef.current = null;
+      setPendingVoteContestantId(null);
+      return;
+    }
+
+    scheduleVoteSubmit(contestant, session, false);
   };
 
   const handleLogout = async () => {
+    clearPendingVoteTimer();
+    queuedVoteRef.current = null;
+    setPendingVoteContestantId(null);
     sessionStorage.removeItem(PENDING_VOTE_STORAGE_KEY);
     await supabase.auth.signOut();
     setSession(null);
@@ -406,6 +553,7 @@ export default function App() {
             isAdmin={isAdmin}
             loading={contestantsLoading}
             submittingContestantId={submittingContestantId}
+            pendingVoteContestantId={pendingVoteContestantId}
             userVote={userVote}
             votingEnabled={settings.voting_enabled}
             isAuthenticated={Boolean(session)}

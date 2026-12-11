@@ -11,20 +11,36 @@ const corsHeaders = {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-// In-isolate sliding window burst limiter (complements DB-level private.vote_rate_limits)
-const burstStore = new Map<string, { windowStart: number; count: number }>();
+// In-isolate sliding window + cooldown limiter (complements DB-level private.vote_rate_limits)
+const burstStore = new Map<
+  string,
+  { windowStart: number; count: number; lastAttemptAt: number }
+>();
 const WINDOW_MS = 60_000;
-const MAX_REQUESTS_PER_WINDOW = 20;
+const MIN_USER_COOLDOWN_MS = 2_000;
+const MAX_USER_REQUESTS_PER_WINDOW = 8;
+const MAX_IP_REQUESTS_PER_WINDOW = 25;
 
-function isBurstLimited(key: string): boolean {
+function isBurstLimited(
+  key: string,
+  maxRequests: number,
+  minIntervalMs = 0
+): boolean {
   const now = Date.now();
   const entry = burstStore.get(key);
   if (!entry || now - entry.windowStart > WINDOW_MS) {
-    burstStore.set(key, { windowStart: now, count: 1 });
+    burstStore.set(key, { windowStart: now, count: 1, lastAttemptAt: now });
     return false;
   }
   entry.count += 1;
-  return entry.count > MAX_REQUESTS_PER_WINDOW;
+  if (entry.count > maxRequests) {
+    return true;
+  }
+  if (minIntervalMs > 0 && now - entry.lastAttemptAt < minIntervalMs) {
+    return true;
+  }
+  entry.lastAttemptAt = now;
+  return false;
 }
 
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
@@ -79,7 +95,10 @@ Deno.serve(async (req: Request) => {
   const clientIp =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 
-  if (isBurstLimited(`ip:${clientIp}`) || isBurstLimited(`user:${user.id}`)) {
+  if (
+    isBurstLimited(`ip:${clientIp}`, MAX_IP_REQUESTS_PER_WINDOW) ||
+    isBurstLimited(`user:${user.id}`, MAX_USER_REQUESTS_PER_WINDOW, MIN_USER_COOLDOWN_MS)
+  ) {
     return jsonResponse(
       {
         success: false,
