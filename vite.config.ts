@@ -8,6 +8,18 @@ export default defineConfig({
       "@": "/src",
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "react-vendor": ["react", "react-dom"],
+          "motion-vendor": ["framer-motion"],
+          "supabase-vendor": ["@supabase/supabase-js"],
+          "icons-vendor": ["lucide-react"],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
   },
