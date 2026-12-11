@@ -278,9 +278,9 @@ function AnimatedIsoBar({
       {/* Runway Lane Name */}
       <text
         x={labelX}
-        y={labelY + 3}
+        y={labelY + 3.5}
         fill="#f8fafc"
-        fontSize="10.5"
+        fontSize="12"
         fontFamily="monospace"
         fontWeight="700"
         transform={`rotate(${uAngleDeg}, ${labelX}, ${labelY})`}
@@ -342,7 +342,7 @@ function AnimatedIsoBar({
         y={capCy + 4}
         textAnchor="middle"
         fill="#06070a"
-        fontSize="10"
+        fontSize="11"
         fontFamily="monospace"
         fontWeight="800"
       >
@@ -356,7 +356,7 @@ function AnimatedIsoBar({
           y={faceTextY}
           textAnchor="middle"
           fill="#ffffff"
-          fontSize="10"
+          fontSize="11"
           fontFamily="monospace"
           fontWeight="800"
           transform={`rotate(-90, ${faceTextX}, ${faceTextY})`}
@@ -380,11 +380,11 @@ function AnimatedIsoBar({
 
       <g transform={`translate(${badgeX}, ${badgeY})`}>
         <rect
-          x="-38"
-          y="-13"
-          width="76"
-          height="24"
-          rx="12"
+          x="-43"
+          y="-14"
+          width="86"
+          height="28"
+          rx="14"
           fill="#0c0d13"
           fillOpacity="0.92"
           stroke={isLeader || isHovered ? bar.color : "rgba(255,255,255,0.18)"}
@@ -392,10 +392,10 @@ function AnimatedIsoBar({
         />
         <text
           x="0"
-          y="-2"
+          y="-1"
           textAnchor="middle"
           fill={bar.color}
-          fontSize="9.5"
+          fontSize="11"
           fontFamily="monospace"
           fontWeight="800"
         >
@@ -403,10 +403,10 @@ function AnimatedIsoBar({
         </text>
         <text
           x="0"
-          y="7"
+          y="9.5"
           textAnchor="middle"
           fill="#94a3b8"
-          fontSize="7.5"
+          fontSize="8.5"
           fontFamily="monospace"
         >
           {bar.vote_count} {bar.vote_count === 1 ? "vote" : "votes"}
@@ -839,7 +839,7 @@ export function ResultsSection({
             )}
 
             {/* Detailed Animated 3D Isometric Bar Chart (responsive across mobile & desktop) */}
-            <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-[#13151d] via-[#0b0c11] to-[#060608] p-4 shadow-2xl sm:p-8">
+            <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-b from-[#13151d] via-[#0b0c11] to-[#060608] px-2.5 py-4 shadow-2xl sm:p-8">
               {/* Top Interactive Spotlight Bar (no headline) */}
               <div className="relative z-10 mb-4 flex flex-wrap items-center justify-between gap-3">
                 {activeDetail ? (
@@ -880,9 +880,9 @@ export function ResultsSection({
                 </p>
               ) : (
                 <div className="relative z-10">
-                  <div className="w-full overflow-hidden">
+                  <div className="-mx-1 w-[calc(100%+0.5rem)] overflow-hidden sm:mx-0 sm:w-full">
                     <svg
-                      viewBox="0 -25 940 490"
+                      viewBox="50 -10 812 436"
                       className="h-auto w-full"
                       role="img"
                       aria-label="Live Voting Distribution Chart"
@@ -967,7 +967,7 @@ export function ResultsSection({
                               y={y1 + 4}
                               textAnchor="end"
                               fill="#94a3b8"
-                              fontSize="12"
+                              fontSize="13.5"
                               fontFamily="monospace"
                               fontWeight="700"
                             >
@@ -1051,10 +1051,10 @@ export function ResultsSection({
                                   />
                                   <text
                                     x={tx}
-                                    y={ty + 18}
+                                    y={ty + 19}
                                     textAnchor="middle"
                                     fill="#94a3b8"
-                                    fontSize="11"
+                                    fontSize="12.5"
                                     fontFamily="monospace"
                                     fontWeight="700"
                                   >
@@ -1079,7 +1079,7 @@ export function ResultsSection({
                             y={ay}
                             textAnchor="middle"
                             fill="#64748b"
-                            fontSize="10"
+                            fontSize="11.5"
                             fontFamily="monospace"
                             fontWeight="700"
                             transform={`rotate(${vAngleDeg}, ${ax}, ${ay})`}
