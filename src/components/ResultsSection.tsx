@@ -112,13 +112,13 @@ function computeWinPredictions(
   });
 }
 
-// Isometric projection with accurate 0%-100% scale alignment
-const ISO_OX = 115;
-const ISO_OY = 265;
-const ISO_UX = 470;
-const ISO_UY = -85;
-const ISO_VX = 235;
-const ISO_VY = 135;
+// True symmetric isometric projection (±24.06° on both axes) with 0%-100% alignment
+const ISO_OX = 110;
+const ISO_OY = 280;
+const ISO_UX = 347;
+const ISO_UY = -155;
+const ISO_VX = 260;
+const ISO_VY = 116;
 const ISO_Z_MAX = 175; // Exact 100% height in pixels
 
 function iso(u: number, v: number, z = 0): [number, number] {
@@ -133,11 +133,11 @@ function pts(points: [number, number][]): string {
 }
 
 const LANE_SLOTS = [
-  { v: 0.14, u: 0.26 },
-  { v: 0.32, u: 0.42 },
-  { v: 0.5, u: 0.58 },
-  { v: 0.68, u: 0.74 },
-  { v: 0.86, u: 0.9 },
+  { v: 0.14, u: 0.24 },
+  { v: 0.32, u: 0.4 },
+  { v: 0.5, u: 0.56 },
+  { v: 0.68, u: 0.72 },
+  { v: 0.86, u: 0.88 },
 ];
 
 interface AnimatedIsoBarProps {
@@ -192,27 +192,28 @@ function AnimatedIsoBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bar.barH]);
 
-  const dv = 0.115;
-  const du = 0.082;
+  // Equal 38px x 38px isometric square cross-section on both visible faces
+  const dv = 0.1335;
+  const du = 0.1;
   const halfV = dv / 2;
   const halfU = du / 2;
   const isLeader = bar.rank === 1 && bar.vote_count > 0;
 
   const runwayPoly = pts([
-    iso(0.02, bar.v - halfV, 0.5),
-    iso(bar.u + halfU, bar.v - halfV, 0.5),
-    iso(bar.u + halfU, bar.v + halfV, 0.5),
-    iso(0.02, bar.v + halfV, 0.5),
+    iso(0.01, bar.v - halfV, 0.2),
+    iso(bar.u + halfU, bar.v - halfV, 0.2),
+    iso(bar.u + halfU, bar.v + halfV, 0.2),
+    iso(0.01, bar.v + halfV, 0.2),
   ]);
 
   const shadowPoly = pts([
-    iso(bar.u - halfU - 0.015, bar.v - halfV - 0.015, 0.4),
-    iso(bar.u + halfU + 0.025, bar.v - halfV - 0.015, 0.4),
-    iso(bar.u + halfU + 0.025, bar.v + halfV + 0.025, 0.4),
-    iso(bar.u - halfU - 0.015, bar.v + halfV + 0.025, 0.4),
+    iso(bar.u - halfU - 0.018, bar.v - halfV - 0.024, 0.3),
+    iso(bar.u + halfU + 0.018, bar.v - halfV - 0.024, 0.3),
+    iso(bar.u + halfU + 0.018, bar.v + halfV + 0.024, 0.3),
+    iso(bar.u - halfU - 0.018, bar.v + halfV + 0.024, 0.3),
   ]);
 
-  const [labelX, labelY] = iso(0.04, bar.v, 1.5);
+  const [labelX, labelY] = iso(0.025, bar.v, 0.8);
 
   const tl0 = iso(bar.u - halfU, bar.v - halfV, 0);
   const bl0 = iso(bar.u - halfU, bar.v + halfV, 0);
@@ -225,6 +226,7 @@ function AnimatedIsoBar({
 
   const [capCx, capCy] = iso(bar.u, bar.v, animH);
   const [backWallRefX, backWallRefY] = iso(bar.u, 0, animH);
+  const [rightWallRefX, rightWallRefY] = iso(1, bar.v, animH);
   const [badgeX, badgeY] = iso(bar.u, bar.v, animH + 34);
   const [faceTextX, faceTextY] = iso(
     bar.u - halfU,
@@ -256,9 +258,9 @@ function AnimatedIsoBar({
         strokeWidth="0.8"
       />
 
-      {/* Depth Guide Projection to Back Wall (proves exact % measurement alignment) */}
+      {/* Depth Guide Projections to Both Scale Walls (verifies exact % height) */}
       {bar.pct > 0 && (
-        <g opacity={isHovered || isLeader ? 0.75 : 0.35}>
+        <g opacity={isHovered || isLeader ? 0.78 : 0.35}>
           <line
             x1={capCx}
             y1={capCy}
@@ -269,6 +271,16 @@ function AnimatedIsoBar({
             strokeDasharray="3 4"
           />
           <circle cx={backWallRefX} cy={backWallRefY} r="2.5" fill={bar.color} />
+          <line
+            x1={capCx}
+            y1={capCy}
+            x2={rightWallRefX}
+            y2={rightWallRefY}
+            stroke={bar.color}
+            strokeWidth="1"
+            strokeDasharray="3 4"
+          />
+          <circle cx={rightWallRefX} cy={rightWallRefY} r="2.5" fill={bar.color} />
         </g>
       )}
 
@@ -280,7 +292,7 @@ function AnimatedIsoBar({
         x={labelX}
         y={labelY + 3.5}
         fill="#f8fafc"
-        fontSize="12"
+        fontSize="11"
         fontFamily="monospace"
         fontWeight="700"
         transform={`rotate(${uAngleDeg}, ${labelX}, ${labelY})`}
@@ -288,37 +300,40 @@ function AnimatedIsoBar({
         {shortName}
       </text>
 
-      {/* Left-Front Face */}
+      {/* Left-Front Face (solid crisp 3D face) */}
       <polygon
         points={pts([tl0, bl0, blH, tlH])}
         fill={bar.color}
-        fillOpacity={isHovered ? 1 : 0.9}
-        stroke="rgba(255,255,255,0.28)"
-        strokeWidth="0.85"
+        fillOpacity={isHovered ? 1 : 0.96}
+        stroke="rgba(255,255,255,0.34)"
+        strokeWidth="0.9"
       />
 
-      {/* Right-Front Shaded Face */}
+      {/* Right-Front Shaded Face (opaque base + shadow tint for clean 3D depth) */}
       <polygon
         points={pts([bl0, br0, brH, blH])}
         fill={bar.color}
-        fillOpacity={0.52}
-        stroke="rgba(255,255,255,0.2)"
-        strokeWidth="0.85"
+        fillOpacity={isHovered ? 0.98 : 0.94}
+      />
+      <polygon
+        points={pts([bl0, br0, brH, blH])}
+        fill="rgba(5,7,12,0.42)"
+        stroke="rgba(255,255,255,0.24)"
+        strokeWidth="0.9"
       />
 
-      {/* Exact 20%-step measurement lines matching the back wall */}
+      {/* Exact 20%-step measurement lines wrapped across BOTH visible faces */}
       {scaleTicks.map((z) => {
-        const [tx1, ty1] = iso(bar.u - halfU + 0.008, bar.v + halfV, z);
-        const [tx2, ty2] = iso(bar.u + halfU - 0.008, bar.v + halfV, z);
+        const [lx1, ly1] = iso(bar.u - halfU, bar.v - halfV + 0.008, z);
+        const [cornerX, cornerY] = iso(bar.u - halfU, bar.v + halfV, z);
+        const [rx2, ry2] = iso(bar.u + halfU - 0.008, bar.v + halfV, z);
         return (
-          <line
+          <polyline
             key={`tick-${bar.contestant_id}-${z}`}
-            x1={tx1}
-            y1={ty1}
-            x2={tx2}
-            y2={ty2}
-            stroke="rgba(255,255,255,0.4)"
-            strokeWidth="0.8"
+            points={`${lx1.toFixed(1)},${ly1.toFixed(1)} ${cornerX.toFixed(1)},${cornerY.toFixed(1)} ${rx2.toFixed(1)},${ry2.toFixed(1)}`}
+            fill="none"
+            stroke="rgba(255,255,255,0.42)"
+            strokeWidth="0.85"
           />
         );
       })}
@@ -473,8 +488,8 @@ export function ResultsSection({
   const isoBars = stageItems.map((item, idx) => {
     const slot = LANE_SLOTS[idx % LANE_SLOTS.length];
     const pct = Math.min(Math.max(Number(item.percentage), 0), 100);
-    // Exact 0%-100% scale: 0% rests as a crisp 3px pad at 0%, 100% reaches ISO_Z_MAX (100%)
-    const barH = pct === 0 ? 3 : Math.max(8, (pct / 100) * ISO_Z_MAX);
+    // Exact 0%-100% scale: 0% rests as a crisp 4px pad, 100% reaches ISO_Z_MAX (100%)
+    const barH = pct === 0 ? 4 : Math.max(6, (pct / 100) * ISO_Z_MAX);
     return {
       ...item,
       u: slot.u,
@@ -882,7 +897,7 @@ export function ResultsSection({
                 <div className="relative z-10">
                   <div className="-mx-1 w-[calc(100%+0.5rem)] overflow-hidden sm:mx-0 sm:w-full">
                     <svg
-                      viewBox="50 -10 812 436"
+                      viewBox="54 -64 720 482"
                       className="h-auto w-full"
                       role="img"
                       aria-label="Live Voting Distribution Chart"
@@ -939,35 +954,82 @@ export function ResultsSection({
                         ) : null
                       )}
 
-                      {/* Percentage Grid Lines (0% .. 100%) on Back Wall */}
+                      {/* Right Vertical Wall (u = 1, v = 0..1) completing the 3D corner */}
+                      <polygon
+                        points={pts([
+                          iso(1, 0, 0),
+                          iso(1, 1, 0),
+                          iso(1, 1, ISO_Z_MAX),
+                          iso(1, 0, ISO_Z_MAX),
+                        ])}
+                        fill="url(#iso-wall-bg)"
+                        fillOpacity="0.82"
+                        stroke="rgba(148,163,184,0.2)"
+                        strokeWidth="1"
+                      />
+
+                      {[0, 0.2, 0.4, 0.6, 0.8].map((vStart, idx) =>
+                        idx % 2 === 0 ? (
+                          <polygon
+                            key={`rstripe-${vStart}`}
+                            points={pts([
+                              iso(1, vStart, 0),
+                              iso(1, vStart + 0.2, 0),
+                              iso(1, vStart + 0.2, ISO_Z_MAX),
+                              iso(1, vStart, ISO_Z_MAX),
+                            ])}
+                            fill="rgba(255,255,255,0.025)"
+                          />
+                        ) : null
+                      )}
+
+                      {/* Percentage Grid Lines (0% .. 100%) across BOTH 3D Walls */}
                       {[0, 20, 40, 60, 80, 100].map((pctTick) => {
                         const z = (pctTick / 100) * ISO_Z_MAX;
                         const [x1, y1] = iso(0, 0, z);
-                        const [x2, y2] = iso(1, 0, z);
+                        const [cx, cy] = iso(1, 0, z);
+                        const [rx, ry] = iso(1, 1, z);
                         return (
                           <g key={`pct-${pctTick}`}>
-                            <line
-                              x1={x1}
-                              y1={y1}
-                              x2={x2}
-                              y2={y2}
+                            <polyline
+                              points={`${x1.toFixed(1)},${y1.toFixed(1)} ${cx.toFixed(1)},${cy.toFixed(1)} ${rx.toFixed(1)},${ry.toFixed(1)}`}
+                              fill="none"
                               stroke="rgba(148,163,184,0.22)"
                               strokeWidth="1"
                             />
                             <line
                               x1={x1 - 6}
-                              y1={y1 + 1}
+                              y1={y1}
                               x2={x1}
                               y2={y1}
-                              stroke="rgba(203,213,225,0.5)"
+                              stroke="rgba(203,213,225,0.55)"
                               strokeWidth="1.2"
                             />
                             <text
-                              x={x1 - 12}
+                              x={x1 - 11}
                               y={y1 + 4}
                               textAnchor="end"
                               fill="#94a3b8"
-                              fontSize="13.5"
+                              fontSize="12.5"
+                              fontFamily="monospace"
+                              fontWeight="700"
+                            >
+                              {pctTick}%
+                            </text>
+                            <line
+                              x1={rx}
+                              y1={ry}
+                              x2={rx + 6}
+                              y2={ry}
+                              stroke="rgba(203,213,225,0.55)"
+                              strokeWidth="1.2"
+                            />
+                            <text
+                              x={rx + 11}
+                              y={ry + 4}
+                              textAnchor="start"
+                              fill="#94a3b8"
+                              fontSize="12.5"
                               fontFamily="monospace"
                               fontWeight="700"
                             >
@@ -1024,8 +1086,8 @@ export function ResultsSection({
 
                       {/* Front-Right Sequential Scale Ticks (01..05) */}
                       {(() => {
-                        const [fx1, fy1] = iso(0.05, 1.07, 0);
-                        const [fx2, fy2] = iso(1.02, 1.07, 0);
+                        const [fx1, fy1] = iso(0.1, 1.07, 0);
+                        const [fx2, fy2] = iso(0.98, 1.07, 0);
                         return (
                           <g>
                             <line
