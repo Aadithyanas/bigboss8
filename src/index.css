@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-void: #080808;
+  --bg-card: #151515;
+  --card: #141414;
+  --foreground: #ffffff;
+  --primary: #d4af37;
+  --accent-gold: #d4af37;
+  --accent-gold-light: #f3e5ab;
+  --accent-red: #e50914;
+  --text-main: #ffffff;
+  --text-muted: #9ca3af;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-void);
+    color: var(--text-main);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--bg-void);
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+    overflow-x: hidden;
+  }
+}
+
+.font-display {
+  font-family: "Bebas Neue", sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.font-mono {
+  font-family: "JetBrains Mono", monospace;
+}
+
+.text-gold-metallic {
+  background: linear-gradient(
+    135deg,
+    #fff4c2 0%,
+    #d4af37 42%,
+    #f3e5ab 68%,
+    #a88116 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.glass-panel {
+  background: rgba(20, 20, 22, 0.78);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.85);
+}
+
+.shade-card {
+  background: linear-gradient(
+    165deg,
+    rgba(32, 33, 38, 0.88) 0%,
+    rgba(16, 16, 19, 0.96) 55%,
+    rgba(10, 10, 12, 0.99) 100%
+  );
+  box-shadow:
+    0 24px 50px -16px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
+}
+
+.film-grain {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

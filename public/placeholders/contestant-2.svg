@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 760" fill="none">
+  <defs>
+    <radialGradient id="spot2" cx="48%" cy="22%" r="65%">
+      <stop offset="0%" stop-color="#E50914" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#D4AF37" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#080808" stop-opacity="1"/>
+    </radialGradient>
+    <linearGradient id="sil2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#271B1B"/>
+      <stop offset="100%" stop-color="#111111"/>
+    </linearGradient>
+    <linearGradient id="rim2" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F3E5AB"/>
+      <stop offset="50%" stop-color="#E50914"/>
+      <stop offset="100%" stop-color="#D4AF37"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="760" fill="#0B0B0B"/>
+  <rect width="600" height="760" fill="url(#spot2)"/>
+  <circle cx="300" cy="245" r="155" stroke="url(#rim2)" stroke-opacity="0.28" stroke-width="1.5"/>
+  <circle cx="300" cy="245" r="195" stroke="#E50914" stroke-opacity="0.16" stroke-dasharray="6 10" stroke-width="1"/>
+  <circle cx="300" cy="248" r="88" fill="url(#sil2)" stroke="url(#rim2)" stroke-opacity="0.55" stroke-width="2"/>
+  <path d="M135 660C135 505 205 420 300 420C395 420 465 505 465 660V760H135V660Z" fill="url(#sil2)" stroke="url(#rim2)" stroke-opacity="0.45" stroke-width="2"/>
+  <text x="300" y="695" text-anchor="middle" fill="#D4AF37" fill-opacity="0.55" font-family="monospace" font-size="20" letter-spacing="6">CONTESTANT #02</text>
+</svg>
