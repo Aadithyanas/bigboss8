@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
+import { PopperBurst } from "./PopperBurst";
 import {
   BadgeCheck,
   Check,
@@ -46,11 +48,22 @@ export function ContestantGrid({
   isAuthenticated,
   onVoteContestant,
 }: ContestantGridProps) {
+  const [burstKeys, setBurstKeys] = useState<Record<string, number>>({});
+  const [jumpBurstKey, setJumpBurstKey] = useState(0);
+
   const votedContestant = contestants.find(
     (c) => c.id === userVote?.contestant_id
   );
   const isSubmittingAny = Boolean(submittingContestantId);
   const canShowCounts = resultsPublic || isAdmin;
+
+  const triggerVotePopper = (contestant: Contestant) => {
+    setBurstKeys((prev) => ({
+      ...prev,
+      [contestant.id]: (prev[contestant.id] ?? 0) + 1,
+    }));
+    onVoteContestant(contestant);
+  };
 
   const statsById = results.reduce<Record<string, VotingResultItem>>(
     (acc, r) => {
@@ -125,12 +138,19 @@ export function ContestantGrid({
               </p>
             </div>
           </div>
-          <a
-            href="#results"
-            className="inline-flex items-center justify-center rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F3E5AB] transition hover:bg-[#D4AF37]/20 sm:py-2 sm:text-xs"
-          >
-            Jump to Results
-          </a>
+          <div className="relative inline-flex shrink-0">
+            <PopperBurst burstKey={jumpBurstKey} variant="button" />
+            <motion.a
+              href="#results"
+              onClick={() => setJumpBurstKey((k) => k + 1)}
+              whileTap={{ scale: 0.92 }}
+              whileHover={{ scale: 1.03 }}
+              transition={{ type: "spring", stiffness: 500, damping: 24 }}
+              className="inline-flex w-full items-center justify-center rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-[#F3E5AB] transition hover:bg-[#D4AF37]/20 sm:w-auto sm:py-2 sm:text-xs"
+            >
+              Jump to Results
+            </motion.a>
+          </div>
         </motion.div>
       )}
 
@@ -183,15 +203,19 @@ export function ContestantGrid({
                   key={`mobile-${contestant.id}`}
                   type="button"
                   disabled={isDisabled}
-                  onClick={() => onVoteContestant(contestant)}
+                  onClick={() => triggerVotePopper(contestant)}
                   initial={{ opacity: 0, scale: 0.9 }}
                   whileInView={{ opacity: 1, scale: 1 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.35, delay: index * 0.05 }}
-                  whileTap={isDisabled ? undefined : { scale: 0.94 }}
+                  whileTap={isDisabled ? undefined : { scale: 0.88 }}
                   className="group relative flex w-[28%] max-w-[104px] flex-col items-center text-center focus:outline-none disabled:cursor-default"
                 >
                   <div className="relative">
+                    <PopperBurst
+                      burstKey={burstKeys[contestant.id] ?? 0}
+                      variant="avatar"
+                    />
                     <div
                       className={`relative h-20 w-20 overflow-hidden rounded-full bg-[#1a1b20] transition-all duration-200 sm:h-24 sm:w-24 ${
                         isVotedFor
@@ -230,9 +254,14 @@ export function ContestantGrid({
 
                     {/* Floating Status / Number Pill like reference badge */}
                     {isVotedFor ? (
-                      <span className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#D4AF37] text-black shadow-md">
+                      <motion.span
+                        initial={{ scale: 0, rotate: -45 }}
+                        animate={{ scale: 1, rotate: 0 }}
+                        transition={{ type: "spring", stiffness: 460, damping: 18 }}
+                        className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#D4AF37] text-black shadow-md"
+                      >
                         <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                      </span>
+                      </motion.span>
                     ) : (
                       <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full border border-white/15 bg-[#121318] px-1 font-mono text-[9px] font-bold text-zinc-200">
                         {String(contestant.contestant_number).padStart(2, "0")}
@@ -385,49 +414,58 @@ export function ContestantGrid({
                         </span>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled={isDisabled}
-                        onClick={() => onVoteContestant(contestant)}
-                        className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-all duration-200 ${
-                          isVotedFor
-                            ? "cursor-default bg-gradient-to-r from-[#D4AF37] to-[#F3E5AB] text-black shadow-gold"
-                            : !votingEnabled
-                              ? "cursor-not-allowed bg-zinc-800 text-zinc-500"
-                              : isThisSubmitting
-                                ? "bg-white text-black opacity-85"
-                                : "bg-white text-black shadow-md hover:scale-[1.03] hover:bg-[#F3E5AB] disabled:opacity-50"
-                        }`}
-                      >
-                        {isThisSubmitting ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>{userVote ? "Switching" : "Voting"}</span>
-                          </>
-                        ) : isVotedFor ? (
-                          <>
-                            <span>Voted</span>
-                            <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
-                          </>
-                        ) : !votingEnabled ? (
-                          <span>Closed</span>
-                        ) : !isAuthenticated ? (
-                          <>
-                            <span>Login</span>
-                            <Plus className="h-3.5 w-3.5" />
-                          </>
-                        ) : userVote ? (
-                          <>
-                            <span>Switch</span>
-                            <Plus className="h-3.5 w-3.5" />
-                          </>
-                        ) : (
-                          <>
-                            <span>Vote</span>
-                            <Plus className="h-3.5 w-3.5" />
-                          </>
-                        )}
-                      </button>
+                      <div className="relative shrink-0">
+                        <PopperBurst
+                          burstKey={burstKeys[contestant.id] ?? 0}
+                          variant="button"
+                        />
+                        <motion.button
+                          type="button"
+                          disabled={isDisabled}
+                          onClick={() => triggerVotePopper(contestant)}
+                          whileTap={isDisabled ? undefined : { scale: 0.88 }}
+                          whileHover={isDisabled ? undefined : { scale: 1.05 }}
+                          transition={{ type: "spring", stiffness: 520, damping: 22 }}
+                          className={`relative inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors duration-200 ${
+                            isVotedFor
+                              ? "cursor-default bg-gradient-to-r from-[#D4AF37] to-[#F3E5AB] text-black shadow-gold"
+                              : !votingEnabled
+                                ? "cursor-not-allowed bg-zinc-800 text-zinc-500"
+                                : isThisSubmitting
+                                  ? "bg-white text-black opacity-85"
+                                  : "bg-white text-black shadow-md hover:bg-[#F3E5AB] disabled:opacity-50"
+                          }`}
+                        >
+                          {isThisSubmitting ? (
+                            <>
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <span>{userVote ? "Switching" : "Voting"}</span>
+                            </>
+                          ) : isVotedFor ? (
+                            <>
+                              <span>Voted</span>
+                              <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+                            </>
+                          ) : !votingEnabled ? (
+                            <span>Closed</span>
+                          ) : !isAuthenticated ? (
+                            <>
+                              <span>Login</span>
+                              <Plus className="h-3.5 w-3.5" />
+                            </>
+                          ) : userVote ? (
+                            <>
+                              <span>Switch</span>
+                              <Plus className="h-3.5 w-3.5" />
+                            </>
+                          ) : (
+                            <>
+                              <span>Vote</span>
+                              <Plus className="h-3.5 w-3.5" />
+                            </>
+                          )}
+                        </motion.button>
+                      </div>
                     </div>
                   </div>
                 </motion.article>

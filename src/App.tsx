@@ -361,38 +361,40 @@ export default function App() {
         />
 
         {/* Global Status Toast */}
-        <AnimatePresence>
-          {toast && (
-            <motion.div
-              initial={{ opacity: 0, y: -12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -12 }}
-              className={`fixed left-1/2 top-20 z-40 flex w-[92%] max-w-lg -translate-x-1/2 items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs text-white shadow-2xl backdrop-blur-md ${
-                toast.type === "success"
-                  ? "border-[#D4AF37]/60 bg-[#18150c]/95"
-                  : "border-[#E50914]/55 bg-[#1b0d0e]/95"
-              }`}
-              role="status"
-            >
-              <div className="flex items-center gap-2.5">
-                {toast.type === "success" ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#D4AF37]" />
-                ) : (
-                  <AlertCircle className="h-4 w-4 shrink-0 text-[#E50914]" />
-                )}
-                <span>{toast.message}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setToast(null)}
-                aria-label="Dismiss notification"
-                className="rounded-lg p-1 text-zinc-400 hover:text-white"
+        <div className="pointer-events-none fixed inset-x-4 top-20 z-40 flex justify-center">
+          <AnimatePresence>
+            {toast && (
+              <motion.div
+                initial={{ opacity: 0, y: -12, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -12, scale: 0.96 }}
+                className={`pointer-events-auto flex w-full max-w-lg items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs text-white shadow-2xl backdrop-blur-md ${
+                  toast.type === "success"
+                    ? "border-[#D4AF37]/60 bg-[#18150c]/95"
+                    : "border-[#E50914]/55 bg-[#1b0d0e]/95"
+                }`}
+                role="status"
               >
-                <X className="h-4 w-4" />
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {toast.type === "success" ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#D4AF37]" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4 shrink-0 text-[#E50914]" />
+                  )}
+                  <span className="break-words">{toast.message}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setToast(null)}
+                  aria-label="Dismiss notification"
+                  className="shrink-0 rounded-lg p-1 text-zinc-400 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
 
         <main>
           <HeroSection votingEnabled={settings.voting_enabled} />
