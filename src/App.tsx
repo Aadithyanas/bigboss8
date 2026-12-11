@@ -346,7 +346,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-[#080808] text-white">
+      <div className="min-h-screen w-full overflow-x-hidden bg-[#080808] text-white">
         <Header
           isAuthenticated={Boolean(session)}
           profile={profile}

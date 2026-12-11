@@ -63,12 +63,12 @@ export function ContestantGrid({
   return (
     <section
       id="vote"
-      className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8"
+      className="relative mx-auto max-w-7xl overflow-hidden px-4 py-14 sm:px-6 sm:py-20 lg:px-8"
     >
       {/* Subtle ambient glow behind section */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-28 h-[420px] w-[780px] -translate-x-1/2 rounded-full bg-[#D4AF37]/[0.05] blur-[140px]"
+        className="pointer-events-none absolute left-1/2 top-28 h-[420px] w-full max-w-[780px] -translate-x-1/2 rounded-full bg-[#D4AF37]/[0.05] blur-[140px]"
       />
 
       {/* Section Header */}

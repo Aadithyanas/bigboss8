@@ -493,7 +493,7 @@ export function ResultsSection({
   return (
     <section
       id="results"
-      className="relative border-t border-white/[0.07] bg-[#0a0a0c] px-4 py-16 pb-24 sm:px-6 sm:py-20 lg:px-8"
+      className="relative overflow-hidden border-t border-white/[0.07] bg-[#0a0a0c] px-4 py-16 pb-24 sm:px-6 sm:py-20 lg:px-8"
     >
       <div className="mx-auto max-w-6xl">
         {/* Header */}
@@ -880,11 +880,10 @@ export function ResultsSection({
                 </p>
               ) : (
                 <div className="relative z-10">
-                  {/* Responsive horizontal scroll wrapper on extra-small phones so 3D text stays crisp */}
-                  <div className="-mx-2 overflow-x-auto px-2 pb-2 sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
+                  <div className="w-full overflow-hidden">
                     <svg
                       viewBox="0 -25 940 490"
-                      className="h-auto min-w-[560px] w-full overflow-visible sm:min-w-0"
+                      className="h-auto w-full"
                       role="img"
                       aria-label="Live Voting Distribution Chart"
                     >

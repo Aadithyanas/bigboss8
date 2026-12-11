@@ -20,12 +20,15 @@
     background-color: var(--bg-void);
     color: var(--text-main);
     scroll-behavior: smooth;
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   body {
     background-color: var(--bg-void);
     font-family: "Plus Jakarta Sans", system-ui, sans-serif;
     overflow-x: hidden;
+    max-width: 100%;
   }
 }
 
