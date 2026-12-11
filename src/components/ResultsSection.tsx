@@ -112,14 +112,14 @@ function computeWinPredictions(
   });
 }
 
-// True symmetric isometric projection (±24.06° on both axes) with 0%-100% alignment
+// Exact 2:1 equal-sided isometric projection (±26.57°, 346.6px on every side)
 const ISO_OX = 110;
-const ISO_OY = 280;
-const ISO_UX = 347;
+const ISO_OY = 310;
+const ISO_UX = 310;
 const ISO_UY = -155;
-const ISO_VX = 260;
-const ISO_VY = 116;
-const ISO_Z_MAX = 175; // Exact 100% height in pixels
+const ISO_VX = 310;
+const ISO_VY = 155;
+const ISO_Z_MAX = 220; // Taller 100% height in pixels
 
 function iso(u: number, v: number, z = 0): [number, number] {
   return [
@@ -133,11 +133,11 @@ function pts(points: [number, number][]): string {
 }
 
 const LANE_SLOTS = [
-  { v: 0.14, u: 0.24 },
-  { v: 0.32, u: 0.4 },
-  { v: 0.5, u: 0.56 },
-  { v: 0.68, u: 0.72 },
-  { v: 0.86, u: 0.88 },
+  { v: 0.14, u: 0.25 },
+  { v: 0.32, u: 0.41 },
+  { v: 0.5, u: 0.57 },
+  { v: 0.68, u: 0.73 },
+  { v: 0.86, u: 0.89 },
 ];
 
 interface AnimatedIsoBarProps {
@@ -163,7 +163,7 @@ function AnimatedIsoBar({
   uAngleDeg,
   onHover,
 }: AnimatedIsoBarProps) {
-  const [animH, setAnimH] = useState(3);
+  const [animH, setAnimH] = useState(12);
 
   useEffect(() => {
     const startH = animH;
@@ -192,9 +192,9 @@ function AnimatedIsoBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bar.barH]);
 
-  // Equal 38px x 38px isometric square cross-section on both visible faces
-  const dv = 0.1335;
-  const du = 0.1;
+  // Identical 38.1px x 38.1px isometric square cross-section on both visible faces
+  const dv = 0.11;
+  const du = 0.11;
   const halfV = dv / 2;
   const halfU = du / 2;
   const isLeader = bar.rank === 1 && bar.vote_count > 0;
@@ -207,10 +207,10 @@ function AnimatedIsoBar({
   ]);
 
   const shadowPoly = pts([
-    iso(bar.u - halfU - 0.018, bar.v - halfV - 0.024, 0.3),
-    iso(bar.u + halfU + 0.018, bar.v - halfV - 0.024, 0.3),
-    iso(bar.u + halfU + 0.018, bar.v + halfV + 0.024, 0.3),
-    iso(bar.u - halfU - 0.018, bar.v + halfV + 0.024, 0.3),
+    iso(bar.u - halfU - 0.02, bar.v - halfV - 0.02, 0.3),
+    iso(bar.u + halfU + 0.02, bar.v - halfV - 0.02, 0.3),
+    iso(bar.u + halfU + 0.02, bar.v + halfV + 0.02, 0.3),
+    iso(bar.u - halfU - 0.02, bar.v + halfV + 0.02, 0.3),
   ]);
 
   const [labelX, labelY] = iso(0.025, bar.v, 0.8);
@@ -227,7 +227,7 @@ function AnimatedIsoBar({
   const [capCx, capCy] = iso(bar.u, bar.v, animH);
   const [backWallRefX, backWallRefY] = iso(bar.u, 0, animH);
   const [rightWallRefX, rightWallRefY] = iso(1, bar.v, animH);
-  const [badgeX, badgeY] = iso(bar.u, bar.v, animH + 34);
+  const [badgeX, badgeY] = iso(bar.u, bar.v, animH + 32);
   const [faceTextX, faceTextY] = iso(
     bar.u - halfU,
     bar.v,
@@ -292,7 +292,7 @@ function AnimatedIsoBar({
         x={labelX}
         y={labelY + 3.5}
         fill="#f8fafc"
-        fontSize="11"
+        fontSize="10.5"
         fontFamily="monospace"
         fontWeight="700"
         transform={`rotate(${uAngleDeg}, ${labelX}, ${labelY})`}
@@ -488,8 +488,8 @@ export function ResultsSection({
   const isoBars = stageItems.map((item, idx) => {
     const slot = LANE_SLOTS[idx % LANE_SLOTS.length];
     const pct = Math.min(Math.max(Number(item.percentage), 0), 100);
-    // Exact 0%-100% scale: 0% rests as a crisp 4px pad, 100% reaches ISO_Z_MAX (100%)
-    const barH = pct === 0 ? 4 : Math.max(6, (pct / 100) * ISO_Z_MAX);
+    // Exact 0%-100% scale: 0% rests as a crisp 12px 3D plinth, 100% reaches ISO_Z_MAX (220px)
+    const barH = pct === 0 ? 12 : Math.max(14, (pct / 100) * ISO_Z_MAX);
     return {
       ...item,
       u: slot.u,
@@ -897,7 +897,7 @@ export function ResultsSection({
                 <div className="relative z-10">
                   <div className="-mx-1 w-[calc(100%+0.5rem)] overflow-hidden sm:mx-0 sm:w-full">
                     <svg
-                      viewBox="54 -64 720 482"
+                      viewBox="54 -78 732 568"
                       className="h-auto w-full"
                       role="img"
                       aria-label="Live Voting Distribution Chart"
@@ -1055,8 +1055,8 @@ export function ResultsSection({
                         points={pts([
                           iso(0, 0, 0),
                           iso(0, 1, 0),
-                          iso(0, 1, -11),
-                          iso(0, 0, -11),
+                          iso(0, 1, -12),
+                          iso(0, 0, -12),
                         ])}
                         fill="#090b10"
                       />
@@ -1064,8 +1064,8 @@ export function ResultsSection({
                         points={pts([
                           iso(0, 1, 0),
                           iso(1, 1, 0),
-                          iso(1, 1, -11),
-                          iso(0, 1, -11),
+                          iso(1, 1, -12),
+                          iso(0, 1, -12),
                         ])}
                         fill="#131824"
                       />
@@ -1134,7 +1134,7 @@ export function ResultsSection({
 
                       {/* Axis Label along Front-Left Edge */}
                       {(() => {
-                        const [ax, ay] = iso(-0.04, 0.5, -16);
+                        const [ax, ay] = iso(-0.04, 0.5, -18);
                         return (
                           <text
                             x={ax}
